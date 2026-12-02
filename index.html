@@ -111,9 +111,10 @@ function renderQuestion(q, opt, st = {}) {
   clearInterval(timer);
   const retry = !!st.hint1;
   let body = '';
-  if (q.type === 'mc') body = `<div class="choices">${q.choices.map((c, i) => `<button onclick="submit(${i})">${i + 1}. ${esc(c)}</button>`).join('')}</div>`;
+  // 위치 찾기: 보기(책 4개)가 있으면 객관식처럼, 없으면 예전 '책·장 고르기'
+  if (q.type === 'mc' || q.type === 'locate' && q.choices.length) body = `<div class="choices">${q.choices.map((c, i) => `<button onclick="submit(${i})">${i + 1}. ${esc(c)}</button>`).join('')}</div>`;
   if (q.type === 'ox') body = `<div class="ox"><button onclick="submit(true)">⭕</button><button onclick="submit(false)">❌</button></div>`;
-  if (q.type === 'locate') body = `
+  if (q.type === 'locate' && !q.choices.length) body = `
     <div class="row" style="margin-top:12px"><select id="bk" onchange="chOpts()"><option value="">책 선택</option>${BOOKS.map(b => `<option>${b[0]}</option>`).join('')}</select>
     <select id="ch"><option value="">장</option></select></div>
     <button class="primary" style="margin-top:8px" onclick="bk.value&&ch.value?submit({book:bk.value,chapter:+ch.value}):toast('책과 장을 고르세요')">제출</button>`;
@@ -123,7 +124,7 @@ function renderQuestion(q, opt, st = {}) {
     <div class="row" style="justify-content:space-between"><button class="link" onclick="home()">← 홈</button><span class="sub">${esc(opt.label)}</span></div>
     <div class="card">
       ${opt.timed && !retry ? '<div class="bar"><i id="tb" style="width:100%"></i></div>' : ''}
-      ${q.type === 'locate' ? '<p class="sub">이 구절은 어느 책 몇 장일까요?</p>' : ''}
+      <p class="sub">${q.difficulty ? '★'.repeat(q.difficulty) + '☆'.repeat(5 - q.difficulty) + ' ' : ''}${q.type === 'locate' ? (q.choices.length ? '이 구절은 어느 책에 있을까요?' : '이 구절은 어느 책 몇 장일까요?') : ''}</p>
       <h2>${esc(q.prompt)}</h2>
       ${retry ? `<div class="verse">📖 힌트: <b>${esc(st.hint1)}</b> — 성경을 펴서 찾아 읽고 한 번 더 골라 보세요.</div>
         ${st.verse ? `<div class="verse">${esc(st.verse)}</div>` : `<button class="link" onclick="openHint()">구절 원문 보기${opt.timed ? ' (+2 말씀 포인트)' : ''}</button>`}` : ''}
