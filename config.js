@@ -1,0 +1,1 @@
+window.BK={"url":"https://qqvzowdjzselwsdunuhd.supabase.co","key":"sb_publishable_j6OL7N1FR0_si0hspS1RtQ_VBgz7pRY"}

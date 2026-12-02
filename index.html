@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>바이블키퍼</title>
+<style>
+:root { --bg:#faf7f2; --card:#fff; --ink:#2b2622; --sub:#7a7068; --line:#e7e0d6; --accent:#8a5a2b; --ok:#3f8f4f; --mid:#c9a227; --no:#b9b2a8; }
+@media (prefers-color-scheme: dark) { :root { --bg:#1c1a18; --card:#262321; --ink:#eee8e0; --sub:#a59b90; --line:#3a3532; --accent:#d19a5e; } }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.6 -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; }
+main { max-width:520px; margin:0 auto; padding:16px 16px 48px; }
+h1 { font-size:22px; margin:8px 0 4px; } h2 { font-size:18px; margin:0 0 12px; }
+.card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:16px; margin:12px 0; }
+.sub { color:var(--sub); font-size:14px; }
+.row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; } .row input { flex:1; width:auto; } .row button { white-space:nowrap; }
+button, select, input { font:inherit; color:inherit; }
+button { border:1px solid var(--line); background:var(--card); border-radius:12px; padding:12px 14px; cursor:pointer; min-height:44px; }
+button.primary { background:var(--accent); color:#fff; border-color:var(--accent); width:100%; font-weight:600; }
+button.link { border:0; background:none; color:var(--accent); padding:6px 0; min-height:0; text-decoration:underline; }
+button:disabled { opacity:.5; cursor:default; }
+.choices { display:grid; gap:8px; margin-top:12px; } .choices button { text-align:left; width:100%; }
+.choices button.picked { border-color:var(--accent); box-shadow:inset 0 0 0 2px var(--accent); }
+.ox { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:12px; } .ox button { font-size:28px; }
+select, input { width:100%; padding:10px; border:1px solid var(--line); border-radius:10px; background:var(--card); min-height:44px; }
+a { color:var(--accent); }
+.verse { background:var(--bg); border-left:3px solid var(--accent); padding:10px 12px; margin:10px 0; border-radius:6px; white-space:pre-wrap; }
+.bar { height:6px; background:var(--line); border-radius:3px; overflow:hidden; margin:8px 0; } .bar i { display:block; height:100%; background:var(--accent); transition:width 1s linear; }
+.big { font-size:28px; letter-spacing:2px; }
+.tabs { display:flex; gap:6px; } .tabs button { flex:1; } .tabs button.on { background:var(--accent); color:#fff; border-color:var(--accent); }
+ol.rank { padding-left:0; list-style:none; margin:0; } ol.rank li { display:flex; justify-content:space-between; padding:8px 4px; border-bottom:1px solid var(--line); }
+ol.rank li.me { font-weight:700; color:var(--accent); }
+.badge { display:inline-block; min-width:24px; height:24px; border-radius:12px; background:var(--accent); color:#fff; font-size:13px; text-align:center; line-height:24px; margin-right:6px; }
+#toast { position:fixed; left:50%; bottom:20px; transform:translateX(-50%); background:var(--ink); color:var(--bg); padding:10px 16px; border-radius:10px; display:none; max-width:90vw; }
+[hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<main id="app"><p class="sub">불러오는 중…</p></main>
+<div id="toast"></div>
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+const BOOKS = [["창세기",50],["출애굽기",40],["레위기",27],["민수기",36],["신명기",34],["여호수아기",24],["사사기",21],["룻기",4],["사무엘기상",31],["사무엘기하",24],["열왕기상",22],["열왕기하",25],["역대기상",29],["역대기하",36],["에스라",10],["느헤미야기",13],["에스더기",10],["욥기",42],["시편",150],["잠언",31],["전도서",12],["아가",8],["이사야서",66],["예레미야서",52],["예레미야애가",5],["에스겔서",48],["다니엘서",12],["호세아",14],["요엘",3],["아모스",9],["오바댜",1],["요나",4],["미가",7],["나훔",3],["하박국",3],["스바냐",3],["학개",2],["스가랴",14],["말라기",4],["마태복음",28],["마가복음",16],["누가복음",24],["요한복음",21],["사도행전",28],["로마서",16],["고린도전서",16],["고린도후서",13],["갈라디아서",6],["에베소서",6],["빌립보서",4],["골로새서",4],["데살로니가전서",5],["데살로니가후서",3],["디모데전서",6],["디모데후서",4],["디도서",3],["빌레몬서",1],["히브리서",13],["야고보서",5],["베드로전서",5],["베드로후서",3],["요한일서",5],["요한이서",1],["요한삼서",1],["유다서",1],["요한계시록",22]];
+if (!window.BK?.url) document.body.innerHTML = '<main><p>web/config.js가 없습니다. <code>npm run config</code>를 먼저 실행하세요.</p></main>';
+// 로그인 실패·취소로 돌아온 주소의 error를 supabase-js보다 먼저 치운다 — 그대로 두면 세션을 지워 손님 기록이 사라진다
+const authErr = (() => { const p = new URLSearchParams(location.hash.slice(1) || location.search); const e = p.get('error_code') || p.get('error');
+  if (e) history.replaceState(null, '', location.pathname); return e && { code: e, msg: p.get('error_description') }; })();
+const sb = supabase.createClient(BK.url, BK.key);
+const $app = document.getElementById('app');
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const toast = msg => { const t = document.getElementById('toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(toast.h); toast.h = setTimeout(() => t.style.display = 'none', 3000); };
+async function rpc(fn, args) { const { data, error } = await sb.rpc(fn, args); if (error) { toast(error.message); throw error; } return data; }
+const html = (s) => { $app.innerHTML = s; window.scrollTo(0, 0); };
+let me = null, timer = null;
+
+// ───── 시작: 세션이 없으면 손님(익명)으로 들어온다 ─────
+async function boot() {
+  const err = authErr?.code;
+  let { data: { session } } = await sb.auth.getSession();
+  if (session && !(await sb.auth.getUser()).data.user) session = null;  // 지워진 계정의 옛 세션
+  if (!session) { const r = await sb.auth.signInAnonymously(); if (r.error) return html(`<div class="card">손님 입장 실패: ${esc(r.error.message)}</div>`); }
+  if (err === 'identity_already_exists') return home('이미 바이블키퍼에 가입된 카카오 계정이에요. 아래 버튼으로 그 계정에 로그인하세요.', true);
+  if (err === 'email_address_invalid') toast('카카오 로그인 동의 화면에서 이메일 제공에 동의해 주세요.');
+  else if (err && err !== 'access_denied') toast('로그인하지 못했어요: ' + (authErr.msg || err));
+  home();
+}
+
+async function kakao(existing) {
+  const opts = { provider: 'kakao', options: { redirectTo: location.origin + location.pathname } };
+  const { data: { user } } = await sb.auth.getUser();
+  // 손님이면 같은 계정에 카카오를 연결 → 오늘 기록이 그대로 회원 기록이 된다
+  const { error } = user?.is_anonymous && !existing ? await sb.auth.linkIdentity(opts) : await sb.auth.signInWithOAuth(opts);
+  if (error) toast(error.message);
+}
+async function logout() { await sb.auth.signOut(); await sb.auth.signInAnonymously(); home(); }
+
+// ───── 홈 ─────
+async function home(notice, existing) {
+  clearInterval(timer);
+  me = await rpc('my_stats');
+  html(`
+    <h1>바이블키퍼</h1>
+    <p class="sub">매일 말씀 앞에 앉는 습관</p>
+    ${notice ? `<div class="card">${esc(notice)}<br><button class="primary" onclick="kakao(true)">카카오 계정으로 로그인</button></div>` : ''}
+    <div class="card">
+      <div class="row" style="justify-content:space-between">
+        <div><span class="big">🔥 ${me.streak}</span>일 연속</div>
+        <div title="연속기록 방패">${'🛡️'.repeat(me.shields) || '<span class="sub">방패 없음</span>'}</div>
+      </div>
+      <p class="sub" style="margin:4px 0 12px">주일은 안 풀어도 연속기록이 유지돼요. 7일 연속마다 방패 1개(최대 2개)가 빠진 하루를 지켜 줘요.</p>
+      <button class="primary" onclick="daily()">오늘의 퀴즈 (10문제)</button>
+    </div>
+    <div class="row"><button style="flex:1" onclick="practiceHome()">📖 자유 연습</button><button style="flex:1" onclick="ranking('daily')">🏆 랭킹</button></div>
+    <div class="card">
+      ${me.member ? `
+        <div class="row" style="justify-content:space-between"><b>${esc(me.display_name || '이름 없음')}</b><button class="link" onclick="logout()">로그아웃</button></div>
+        <div class="row" style="margin-top:8px"><input id="nm" maxlength="12" placeholder="랭킹 표시 이름" value="${esc(me.display_name || '')}"><button onclick="rpc('set_name',{name:nm.value}).then(()=>home())">이름 저장</button></div>
+        <p class="sub" style="margin:12px 0 4px">소그룹 ${me.group ? `: <b>${esc(me.group.name)}</b> (코드 ${esc(me.group.code)})` : '없음'}</p>
+        <div class="row"><input id="gc" placeholder="그룹 코드" style="flex:1;width:auto"><button onclick="rpc('join_group',{code:gc.value}).then(n=>{toast(n+' 그룹에 들어왔어요');home()})">가입</button></div>
+        <div class="row" style="margin-top:8px"><input id="gn" placeholder="새 그룹 이름 (구역·셀)" style="flex:1;width:auto"><button onclick="rpc('create_group',{name:gn.value}).then(c=>{toast('그룹 코드: '+c);home()})">만들기</button></div>`
+      : `<p style="margin:0 0 8px">지금은 <b>손님</b>으로 풀고 있어요. 카카오로 로그인하면 오늘 기록이 그대로 옮겨지고 랭킹에 올라가요.</p>
+        <button class="primary" style="background:#FEE500;color:#191600;border-color:#FEE500" onclick="kakao()">카카오로 로그인</button>`}
+    </div>`);
+}
+
+// ───── 문제 화면 (오늘의 퀴즈·자유 연습 공용) ─────
+// q: 문제, opt: { label, timed, onAnswer(resp) → {correct,done,hint1,verse,videos,points}, onHint() → verse, next() }
+function renderQuestion(q, opt, st = {}) {
+  clearInterval(timer);
+  const retry = !!st.hint1;
+  let body = '';
+  if (q.type === 'mc') body = `<div class="choices">${q.choices.map((c, i) => `<button onclick="submit(${i})">${i + 1}. ${esc(c)}</button>`).join('')}</div>`;
+  if (q.type === 'ox') body = `<div class="ox"><button onclick="submit(true)">⭕</button><button onclick="submit(false)">❌</button></div>`;
+  if (q.type === 'locate') body = `
+    <div class="row" style="margin-top:12px"><select id="bk" onchange="chOpts()"><option value="">책 선택</option>${BOOKS.map(b => `<option>${b[0]}</option>`).join('')}</select>
+    <select id="ch"><option value="">장</option></select></div>
+    <button class="primary" style="margin-top:8px" onclick="bk.value&&ch.value?submit({book:bk.value,chapter:+ch.value}):toast('책과 장을 고르세요')">제출</button>`;
+  if (q.type === 'order') { window.seq = []; body = `<p class="sub">먼저 일어난 것부터 차례로 누르세요.</p><div class="choices" id="ord">${q.choices.map((c, i) => `<button id="o${i}" onclick="pick(${i})"><span class="badge" hidden></span>${esc(c)}</button>`).join('')}</div>
+    <div class="row" style="margin-top:8px"><button style="flex:1" onclick="seq=[];paint()">다시</button><button class="primary" style="flex:2" onclick="seq.length===${q.choices.length}?submit(seq):toast('모두 순서대로 누르세요')">제출</button></div>`; }
+  html(`
+    <div class="row" style="justify-content:space-between"><button class="link" onclick="home()">← 홈</button><span class="sub">${esc(opt.label)}</span></div>
+    <div class="card">
+      ${opt.timed && !retry ? '<div class="bar"><i id="tb" style="width:100%"></i></div>' : ''}
+      ${q.type === 'locate' ? '<p class="sub">이 구절은 어느 책 몇 장일까요?</p>' : ''}
+      <h2>${esc(q.prompt)}</h2>
+      ${retry ? `<div class="verse">📖 힌트: <b>${esc(st.hint1)}</b> — 성경을 펴서 찾아 읽고 한 번 더 골라 보세요.</div>
+        ${st.verse ? `<div class="verse">${esc(st.verse)}</div>` : `<button class="link" onclick="openHint()">구절 원문 보기${opt.timed ? ' (+2 말씀 포인트)' : ''}</button>`}` : ''}
+      ${body}
+    </div>`);
+  window.submit = async (resp) => {
+    clearInterval(timer);
+    document.querySelectorAll('#app button').forEach(b => b.disabled = true);
+    const r = await opt.onAnswer(resp).catch(() => null);
+    if (!r) return renderQuestion(q, opt, st);
+    if (!r.done) return renderQuestion(q, opt, { hint1: r.hint1 });
+    renderDone(q, opt, r);
+  };
+  window.openHint = async () => renderQuestion(q, opt, { ...st, verse: await opt.onHint() });
+  window.chOpts = () => { const b = BOOKS.find(b => b[0] === bk.value); ch.innerHTML = '<option value="">장</option>' + (b ? Array.from({ length: b[1] }, (_, i) => `<option>${i + 1}</option>`).join('') : ''); };
+  window.pick = (i) => { if (!seq.includes(i)) seq.push(i); paint(); };
+  window.paint = () => q.choices.forEach((_, i) => { const b = document.querySelector(`#o${i} .badge`); const n = seq.indexOf(i); b.hidden = n < 0; b.textContent = n + 1; });
+  if (opt.timed && !retry) {  // 제한 시간 30초: 지나면 오답으로 내고 힌트 단계로
+    let left = 30; requestAnimationFrame(() => { const tb = document.getElementById('tb'); if (tb) tb.style.width = '96%'; });
+    timer = setInterval(() => { left--; const tb = document.getElementById('tb'); if (tb) tb.style.width = (left / 30 * 100) + '%'; if (left <= 0) submit(-1); }, 1000);
+  }
+}
+
+function renderDone(q, opt, r) {
+  const mark = r.correct ? (r.first ? '🟩 정답!' : '🟨 정답!') : '⬜ 아쉬워요';
+  html(`
+    <div class="row" style="justify-content:space-between"><button class="link" onclick="home()">← 홈</button><span class="sub">${esc(opt.label)}</span></div>
+    <div class="card">
+      <h2>${mark} ${r.points != null ? `<span class="sub">+${r.points} 말씀 포인트</span>` : ''}</h2>
+      <details ${r.correct ? '' : 'open'}><summary>말씀으로 확인하기</summary><div class="verse">${esc(r.verse)}</div></details>
+      ${(r.videos || []).length ? `<p style="margin:12px 0 4px"><b>더 묵상하기</b></p>${r.videos.map((v, i) => `<div><a href="https://www.youtube.com/watch?v=${encodeURIComponent(v)}" target="_blank" rel="noopener">관련 설교 영상 ${i + 1} ▶</a></div>`).join('')}` : ''}
+      <button class="primary" style="margin-top:16px" onclick="nextQ()">다음</button>
+      <button class="link" onclick="report(${q.id})">문제 오류 신고</button>
+    </div>`);
+  window.nextQ = opt.next;
+}
+
+async function report(id) {
+  const note = prompt('무엇이 잘못되었나요? (오타, 정답 오류, 구절 주소 오류 등)');
+  if (note) { await rpc('report_error', { qid: id, note }); toast('신고했어요. 고맙습니다!'); }
+}
+
+// ───── 오늘의 퀴즈 ─────
+async function daily() {
+  const s = await rpc('start_daily');
+  const qs = s.questions;
+  const show = async (st) => {
+    if (st.finished) return result(st, s.day);
+    await rpc('begin_question');
+    let hint1 = st.stage === 1 ? s.hint1 : null, verse = null;
+    s.hint1 = null;
+    if (hint1 && st.hint_read) verse = await rpc('read_hint');
+    renderQuestion(qs[st.qi], {
+      label: `오늘의 퀴즈 ${st.qi + 1} / ${qs.length}`, timed: true,
+      onAnswer: async (resp) => { const r = await rpc('answer_daily', { resp }); if (r.done) { r.first = r.state.marks.endsWith('🟩'); st = r.state; } return r; },
+      onHint: () => rpc('read_hint'),
+      next: () => show(st),
+    }, hint1 ? { hint1, verse } : {});
+  };
+  show(s.state);
+}
+
+async function result(st, day) {
+  me = await rpc('my_stats');
+  const text = `바이블키퍼 ${day.slice(5).replace('-', '/')}\n${st.marks}\n말씀 포인트 ${st.points} · 🔥 ${me.streak}일 연속\n${location.origin + location.pathname}`;
+  html(`
+    <h1>오늘의 말씀 완료 🙏</h1>
+    <div class="card"><div class="big">${st.marks}</div>
+      <p>말씀 포인트 <b>${st.points}</b> · 🔥 <b>${me.streak}</b>일 연속 ${'🛡️'.repeat(me.shields)}</p>
+      <button class="primary" onclick="share()">결과 공유하기</button>
+      ${me.member ? '' : '<p class="sub">카카오로 로그인하면 이 점수가 랭킹에 올라가요.</p><button onclick="kakao()">카카오로 로그인</button>'}
+    </div>
+    <div class="row"><button style="flex:1" onclick="ranking('daily')">🏆 랭킹</button><button style="flex:1" onclick="practiceHome()">📖 자유 연습</button><button style="flex:1" onclick="home()">홈</button></div>`);
+  window.share = async () => {
+    if (navigator.share) return navigator.share({ text }).catch(() => {});
+    await navigator.clipboard.writeText(text); toast('결과를 복사했어요. 카톡에 붙여 넣으세요!');
+  };
+}
+
+// ───── 랭킹 ─────
+async function ranking(kind) {
+  const rows = await rpc('leaderboard', { kind });
+  const unit = kind === 'group' ? '평균' : '';
+  html(`
+    <div class="row" style="justify-content:space-between"><button class="link" onclick="home()">← 홈</button><span class="sub">랭킹</span></div>
+    <div class="tabs">${[['daily', '오늘'], ['weekly', '이번 주(월–토)'], ['group', '소그룹']].map(([k, t]) => `<button class="${k === kind ? 'on' : ''}" onclick="ranking('${k}')">${t}</button>`).join('')}</div>
+    <div class="card">
+      ${me && !me.member ? '<p class="sub">손님 기록은 랭킹에 오르지 않아요. 카카오로 로그인하세요.</p>' : ''}
+      ${rows.length ? `<ol class="rank">${rows.map(r => `<li class="${r.me ? 'me' : ''}"><span>${r.rank}. ${esc(r.name)}${r.members ? ` <span class="sub">(${r.members}명)</span>` : ''}</span><span>${unit} ${r.points}</span></li>`).join('')}</ol>` : '<p class="sub">아직 기록이 없어요.</p>'}
+      ${kind === 'group' ? '<p class="sub">소그룹 순위는 인원이 아니라 이번 주 평균 말씀 포인트로 매겨요.</p>' : ''}
+    </div>`);
+}
+
+// ───── 자유 연습 (권별, 점수 없음) ─────
+async function practiceHome() {
+  const counts = await rpc('practice_books');
+  const list = BOOKS.filter(b => counts[b[0]]);
+  html(`
+    <div class="row" style="justify-content:space-between"><button class="link" onclick="home()">← 홈</button><span class="sub">자유 연습</span></div>
+    <div class="card"><h2>어느 책을 연습할까요?</h2><p class="sub">점수 없이 마음껏 풀어요.</p>
+      ${list.length ? `<div class="choices">${list.map(b => `<button onclick="practice('${b[0]}')">${b[0]} <span class="sub">${counts[b[0]]}문제</span></button>`).join('')}</div>` : '<p class="sub">아직 연습 문제가 없어요.</p>'}
+    </div>`);
+}
+
+async function practice(book) {
+  const qs = await rpc('practice_set', { book });
+  let i = 0;
+  const show = () => {
+    if (i >= qs.length) return practiceHome();
+    const q = qs[i]; let attempt = 1;
+    renderQuestion(q, {
+      label: `${book} 연습 ${i + 1} / ${qs.length}`, timed: false,
+      onAnswer: async (resp) => { const r = await rpc('practice_check', { qid: q.id, resp, attempt }); r.first = attempt === 1; attempt = 2; return r; },
+      onHint: async () => (await rpc('practice_check', { qid: q.id, resp: null, step: 'hint' })).verse,
+      next: () => { i++; show(); },
+    });
+  };
+  show();
+}
+
+boot();
+</script>
+</body>
+</html>
