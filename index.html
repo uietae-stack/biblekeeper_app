@@ -53,6 +53,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 const toast = msg => { const t = document.getElementById('toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(toast.h); toast.h = setTimeout(() => t.style.display = 'none', 3000); };
 async function rpc(fn, args) { const { data, error } = await sb.rpc(fn, args); if (error) { toast(error.message); throw error; } return data; }
 const MODE = { general: '오늘의 퀴즈', doctrine: '교리 퀴즈' };
+const DOCTRINE_NOTE = `<p class="sub" style="margin:8px 0 0">ℹ️ 교리 퀴즈는 <b>킹제임스 성경과 세대주의 관점</b>에서, 사랑침례교회의 설교와 책을 바탕으로 낸 문제예요. 교회나 교단에 따라 해석이 다를 수 있어요.</p>`;
 const html = (s) => { $app.innerHTML = s; window.scrollTo(0, 0); };
 let me = null, timer = null;
 
@@ -97,6 +98,7 @@ async function home(notice, existing) {
       <p class="sub" style="margin:4px 0 12px">주일은 안 풀어도 연속기록이 유지돼요. 7일 연속마다 방패 1개(최대 2개)가 빠진 하루를 지켜 줘요.</p>
       <button class="primary" onclick="daily('general')">${me.done?.general ? '✅ ' : ''}오늘의 퀴즈 (10문제)</button>
       <button style="width:100%;margin-top:8px" onclick="daily('doctrine')">${me.done?.doctrine ? '✅ ' : ''}📜 교리 퀴즈 (10문제)<br><span class="sub">세대주의 · 종말론 · 킹제임스 성경 · 천사 · 구원</span></button>
+      ${DOCTRINE_NOTE}
     </div>
     <div class="row"><button style="flex:1" onclick="practiceHome()">📖 자유 연습</button><button style="flex:1" onclick="ranking('daily')">🏆 랭킹</button></div>
     ${me.member ? `<div class="card">
@@ -132,7 +134,7 @@ function renderQuestion(q, opt, st = {}) {
       ${retry ? `<div class="verse">📖 힌트: <b>${esc(st.hint1)}</b> — 성경을 펴서 찾아 읽고 한 번 더 골라 보세요.</div>
         ${st.verse ? `<div class="verse">${esc(st.verse)}</div>` : `<button class="link" onclick="openHint()">구절 원문 보기${opt.timed ? ' (+2 말씀 포인트)' : ''}</button>`}` : ''}
       ${body}
-    </div>`);
+    </div>${opt.note || ''}`);
   window.submit = async (resp) => {
     clearInterval(timer);
     document.querySelectorAll('#app button').forEach(b => b.disabled = true);
@@ -194,7 +196,7 @@ async function daily(mode) {
     s.hint1 = null;
     if (hint1 && st.hint_read) verse = await rpc('read_hint', { quiz_mode: mode });
     renderQuestion(qs[st.qi], {
-      label: `${MODE[mode]} ${st.qi + 1} / ${qs.length}`, timed: true,
+      label: `${MODE[mode]} ${st.qi + 1} / ${qs.length}`, timed: true, note: mode === 'doctrine' ? DOCTRINE_NOTE : '',
       onAnswer: async (resp) => { const r = await rpc('answer_daily', { resp, quiz_mode: mode }); if (r.done) { r.first = r.state.marks.endsWith('🟩'); st = r.state; } return r; },
       onHint: () => rpc('read_hint', { quiz_mode: mode }),
       onExplain: async () => { const e = await rpc('explain_last', { quiz_mode: mode }); st = e.state; return e; },
