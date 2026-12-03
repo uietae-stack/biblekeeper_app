@@ -84,7 +84,11 @@ async function home(notice, existing) {
   html(`
     <h1>바이블키퍼</h1>
     <p class="sub">매일 말씀 앞에 앉는 습관</p>
-    ${notice ? `<div class="card">${esc(notice)}<br><button class="primary" onclick="kakao(true)">카카오 계정으로 로그인</button></div>` : ''}
+    <p style="margin:8px 0 12px">하루 10문제로 성경과 가까워지는 퀴즈예요. 킹제임스 흠정역 말씀으로 풀고, 틀린 문제는 성경을 직접 펴서 찾아보세요.</p>
+    ${notice ? `<div class="card">${esc(notice)}<br><button class="primary" onclick="kakao(true)">카카오 계정으로 로그인</button></div>` : me.member ? '' : `<div class="card">
+      <b>카카오로 로그인하면</b>
+      <p style="margin:6px 0 10px">🏆 포인트가 쌓여 <b>랭킹</b>에 올라가요.<br>💡 모은 포인트로 <b>정답 해설</b>을 볼 수 있어요.<br><span class="sub">지금은 손님으로 풀고 있어요. 로그인하면 오늘 기록이 그대로 옮겨져요.</span></p>
+      <button class="primary" style="background:#FEE500;color:#191600;border-color:#FEE500" onclick="kakao()">카카오로 로그인</button></div>`}
     <div class="card">
       <div class="row" style="justify-content:space-between">
         <div><span class="big">🔥 ${me.streak}</span>일 연속</div>
@@ -95,16 +99,13 @@ async function home(notice, existing) {
       <button style="width:100%;margin-top:8px" onclick="daily('doctrine')">${me.done?.doctrine ? '✅ ' : ''}📜 교리 퀴즈 (10문제)<br><span class="sub">세대주의 · 종말론 · 킹제임스 성경 · 천사 · 구원</span></button>
     </div>
     <div class="row"><button style="flex:1" onclick="practiceHome()">📖 자유 연습</button><button style="flex:1" onclick="ranking('daily')">🏆 랭킹</button></div>
-    <div class="card">
-      ${me.member ? `
+    ${me.member ? `<div class="card">
         <div class="row" style="justify-content:space-between"><b>${esc(me.display_name || '이름 없음')}</b><button class="link" onclick="logout()">로그아웃</button></div>
         <div class="row" style="margin-top:8px"><input id="nm" maxlength="12" placeholder="랭킹 표시 이름" value="${esc(me.display_name || '')}"><button onclick="rpc('set_name',{name:nm.value}).then(()=>home())">이름 저장</button></div>
         <p class="sub" style="margin:12px 0 4px">소그룹 ${me.group ? `: <b>${esc(me.group.name)}</b> (코드 ${esc(me.group.code)})` : '없음'}</p>
         <div class="row"><input id="gc" placeholder="그룹 코드" style="flex:1;width:auto"><button onclick="rpc('join_group',{code:gc.value}).then(n=>{toast(n+' 그룹에 들어왔어요');home()})">가입</button></div>
-        <div class="row" style="margin-top:8px"><input id="gn" placeholder="새 그룹 이름 (구역·셀)" style="flex:1;width:auto"><button onclick="rpc('create_group',{name:gn.value}).then(c=>{toast('그룹 코드: '+c);home()})">만들기</button></div>`
-      : `<p style="margin:0 0 8px">지금은 <b>손님</b>으로 풀고 있어요. 카카오로 로그인하면 오늘 기록이 그대로 옮겨지고 랭킹에 올라가요.</p>
-        <button class="primary" style="background:#FEE500;color:#191600;border-color:#FEE500" onclick="kakao()">카카오로 로그인</button>`}
-    </div>`);
+        <div class="row" style="margin-top:8px"><input id="gn" placeholder="새 그룹 이름 (구역·셀)" style="flex:1;width:auto"><button onclick="rpc('create_group',{name:gn.value}).then(c=>{toast('그룹 코드: '+c);home()})">만들기</button></div>
+    </div>` : ''}`);
 }
 
 // ───── 문제 화면 (오늘의 퀴즈·자유 연습 공용) ─────
