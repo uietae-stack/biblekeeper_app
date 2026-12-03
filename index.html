@@ -52,6 +52,7 @@ const $app = document.getElementById('app');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const toast = msg => { const t = document.getElementById('toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(toast.h); toast.h = setTimeout(() => t.style.display = 'none', 3000); };
 async function rpc(fn, args) { const { data, error } = await sb.rpc(fn, args); if (error) { toast(error.message); throw error; } return data; }
+const MODE = { general: '오늘의 퀴즈', doctrine: '교리 퀴즈' };
 const html = (s) => { $app.innerHTML = s; window.scrollTo(0, 0); };
 let me = null, timer = null;
 
@@ -90,7 +91,8 @@ async function home(notice, existing) {
         <div title="연속기록 방패">${'🛡️'.repeat(me.shields) || '<span class="sub">방패 없음</span>'}</div>
       </div>
       <p class="sub" style="margin:4px 0 12px">주일은 안 풀어도 연속기록이 유지돼요. 7일 연속마다 방패 1개(최대 2개)가 빠진 하루를 지켜 줘요.</p>
-      <button class="primary" onclick="daily()">오늘의 퀴즈 (10문제)</button>
+      <button class="primary" onclick="daily('general')">${me.done?.general ? '✅ ' : ''}오늘의 퀴즈 (10문제)</button>
+      <button style="width:100%;margin-top:8px" onclick="daily('doctrine')">${me.done?.doctrine ? '✅ ' : ''}📜 교리 퀴즈 (10문제)<br><span class="sub">세대주의 · 종말론 · 킹제임스 성경 · 천사 · 구원</span></button>
     </div>
     <div class="row"><button style="flex:1" onclick="practiceHome()">📖 자유 연습</button><button style="flex:1" onclick="ranking('daily')">🏆 랭킹</button></div>
     <div class="card">
@@ -168,34 +170,36 @@ async function report(id) {
 }
 
 // ───── 오늘의 퀴즈 ─────
-async function daily() {
-  const s = await rpc('start_daily');
+async function daily(mode) {
+  const s = await rpc('start_daily', { quiz_mode: mode });
   const qs = s.questions;
   const show = async (st) => {
-    if (st.finished) return result(st, s.day);
-    await rpc('begin_question');
+    if (st.finished) return result(st, s.day, mode);
+    await rpc('begin_question', { quiz_mode: mode });
     let hint1 = st.stage === 1 ? s.hint1 : null, verse = null;
     s.hint1 = null;
-    if (hint1 && st.hint_read) verse = await rpc('read_hint');
+    if (hint1 && st.hint_read) verse = await rpc('read_hint', { quiz_mode: mode });
     renderQuestion(qs[st.qi], {
-      label: `오늘의 퀴즈 ${st.qi + 1} / ${qs.length}`, timed: true,
-      onAnswer: async (resp) => { const r = await rpc('answer_daily', { resp }); if (r.done) { r.first = r.state.marks.endsWith('🟩'); st = r.state; } return r; },
-      onHint: () => rpc('read_hint'),
+      label: `${MODE[mode]} ${st.qi + 1} / ${qs.length}`, timed: true,
+      onAnswer: async (resp) => { const r = await rpc('answer_daily', { resp, quiz_mode: mode }); if (r.done) { r.first = r.state.marks.endsWith('🟩'); st = r.state; } return r; },
+      onHint: () => rpc('read_hint', { quiz_mode: mode }),
       next: () => show(st),
     }, hint1 ? { hint1, verse } : {});
   };
   show(s.state);
 }
 
-async function result(st, day) {
+async function result(st, day, mode) {
   me = await rpc('my_stats');
-  const text = `바이블키퍼 ${day.slice(5).replace('-', '/')}\n${st.marks}\n말씀 포인트 ${st.points} · 🔥 ${me.streak}일 연속\n${location.origin + location.pathname}`;
+  const other = mode === 'general' ? 'doctrine' : 'general';
+  const text = `바이블키퍼 ${MODE[mode]} ${day.slice(5).replace('-', '/')}\n${st.marks}\n말씀 포인트 ${st.points} · 🔥 ${me.streak}일 연속\n${location.origin + location.pathname}`;
   html(`
-    <h1>오늘의 말씀 완료 🙏</h1>
+    <h1>${MODE[mode]} 완료 🙏</h1>
     <div class="card"><div class="big">${st.marks}</div>
       <p>말씀 포인트 <b>${st.points}</b> · 🔥 <b>${me.streak}</b>일 연속 ${'🛡️'.repeat(me.shields)}</p>
       <button class="primary" onclick="share()">결과 공유하기</button>
       ${me.member ? '' : '<p class="sub">카카오로 로그인하면 이 점수가 랭킹에 올라가요.</p><button onclick="kakao()">카카오로 로그인</button>'}
+      ${me.done?.[other] ? '' : `<button style="width:100%;margin-top:8px" onclick="daily('${other}')">${MODE[other]}도 풀기</button>`}
     </div>
     <div class="row"><button style="flex:1" onclick="ranking('daily')">🏆 랭킹</button><button style="flex:1" onclick="practiceHome()">📖 자유 연습</button><button style="flex:1" onclick="home()">홈</button></div>`);
   window.share = async () => {
