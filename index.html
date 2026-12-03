@@ -156,13 +156,26 @@ function renderDone(q, opt, r) {
     <div class="row" style="justify-content:space-between"><button class="link" onclick="home()">← 홈</button><span class="sub">${esc(opt.label)}</span></div>
     <div class="card">
       <h2>${mark} ${r.points != null ? `<span class="sub">+${r.points} 말씀 포인트</span>` : ''}</h2>
-      <details ${r.correct ? '' : 'open'}><summary>말씀으로 확인하기</summary><div class="verse">${esc(r.verse)}</div></details>
+      ${r.refs ? `<div class="verse">📖 <b>${esc(r.refs)}</b><br>해설을 보기 전에 성경을 펴서 먼저 찾아보세요.</div><div id="ex">${explainBox(r.balance)}</div>`
+        : `<details ${r.correct ? '' : 'open'}><summary>말씀으로 확인하기</summary><div class="verse">${esc(r.verse)}</div></details>`}
       ${(r.videos || []).length ? `<p style="margin:12px 0 4px"><b>더 묵상하기</b></p>${r.videos.map((v, i) => `<div><a href="https://www.youtube.com/watch?v=${encodeURIComponent(v)}" target="_blank" rel="noopener">관련 설교 영상 ${i + 1} ▶</a></div>`).join('')}` : ''}
       <button class="primary" style="margin-top:16px" onclick="nextQ()">다음</button>
       <button class="link" onclick="report(${q.id})">문제 오류 신고</button>
     </div>`);
   window.nextQ = opt.next;
+  window.explain = async () => {
+    if (!confirm(`말씀 포인트 ${COST}점을 쓰고 해설을 볼까요?`)) return;
+    const e = await opt.onExplain().catch(() => null);
+    if (e) document.getElementById('ex').innerHTML = `<p>정답: <b>${esc(e.answer)}</b></p><div class="verse">${esc(e.verse)}</div>
+      ${e.explanation ? `<div class="verse">${esc(e.explanation)}</div>` : ''}<p class="sub">해설을 보고 ${COST}점을 썼어요. 남은 말씀 포인트 ${e.balance}점</p>`;
+  };
 }
+
+// 정답 해설: 회원만, 모은 포인트에서 COST점을 낸다 (실제 검사와 차감은 서버 explain_last)
+const COST = 20;
+const explainBox = (balance) => !me?.member ? '<p class="sub">🔒 정답 해설은 카카오로 로그인하면 볼 수 있어요.</p>'
+  : `<button style="width:100%" ${balance < COST ? 'disabled' : ''} onclick="explain()">💡 정답 해설 보기 (−${COST}점)</button>
+     <p class="sub" style="margin:4px 0 0">내 말씀 포인트 ${balance}점${balance < COST ? ` · ${COST}점이 모이면 볼 수 있어요` : ''}</p>`;
 
 async function report(id) {
   const note = prompt('무엇이 잘못되었나요? (오타, 정답 오류, 구절 주소 오류 등)');
@@ -183,6 +196,7 @@ async function daily(mode) {
       label: `${MODE[mode]} ${st.qi + 1} / ${qs.length}`, timed: true,
       onAnswer: async (resp) => { const r = await rpc('answer_daily', { resp, quiz_mode: mode }); if (r.done) { r.first = r.state.marks.endsWith('🟩'); st = r.state; } return r; },
       onHint: () => rpc('read_hint', { quiz_mode: mode }),
+      onExplain: async () => { const e = await rpc('explain_last', { quiz_mode: mode }); st = e.state; return e; },
       next: () => show(st),
     }, hint1 ? { hint1, verse } : {});
   };
