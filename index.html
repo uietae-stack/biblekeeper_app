@@ -104,9 +104,6 @@ async function home(notice, existing) {
     ${me.member ? `<div class="card">
         <div class="row" style="justify-content:space-between"><b>${esc(me.display_name || '이름 없음')}</b><button class="link" onclick="logout()">로그아웃</button></div>
         <div class="row" style="margin-top:8px"><input id="nm" maxlength="12" placeholder="랭킹 표시 이름" value="${esc(me.display_name || '')}"><button onclick="rpc('set_name',{name:nm.value}).then(()=>home())">이름 저장</button></div>
-        <p class="sub" style="margin:12px 0 4px">소그룹 ${me.group ? `: <b>${esc(me.group.name)}</b> (코드 ${esc(me.group.code)})` : '없음'}</p>
-        <div class="row"><input id="gc" placeholder="그룹 코드" style="flex:1;width:auto"><button onclick="rpc('join_group',{code:gc.value}).then(n=>{toast(n+' 그룹에 들어왔어요');home()})">가입</button></div>
-        <div class="row" style="margin-top:8px"><input id="gn" placeholder="새 그룹 이름 (구역·셀)" style="flex:1;width:auto"><button onclick="rpc('create_group',{name:gn.value}).then(c=>{toast('그룹 코드: '+c);home()})">만들기</button></div>
     </div>` : ''}`);
 }
 
@@ -228,14 +225,13 @@ async function result(st, day, mode) {
 // ───── 랭킹 ─────
 async function ranking(kind) {
   const rows = await rpc('leaderboard', { kind });
-  const unit = kind === 'group' ? '평균' : '';
   html(`
     <div class="row" style="justify-content:space-between"><button class="link" onclick="home()">← 홈</button><span class="sub">랭킹</span></div>
-    <div class="tabs">${[['daily', '오늘'], ['weekly', '이번 주(월–토)'], ['group', '소그룹']].map(([k, t]) => `<button class="${k === kind ? 'on' : ''}" onclick="ranking('${k}')">${t}</button>`).join('')}</div>
+    <div class="tabs">${[['daily', '오늘'], ['weekly', '주간'], ['all', '역대']].map(([k, t]) => `<button class="${k === kind ? 'on' : ''}" onclick="ranking('${k}')">${t}</button>`).join('')}</div>
     <div class="card">
       ${me && !me.member ? '<p class="sub">손님 기록은 랭킹에 오르지 않아요. 카카오로 로그인하세요.</p>' : ''}
-      ${rows.length ? `<ol class="rank">${rows.map(r => `<li class="${r.me ? 'me' : ''}"><span>${r.rank}. ${esc(r.name)}${r.members ? ` <span class="sub">(${r.members}명)</span>` : ''}</span><span>${unit} ${r.points}</span></li>`).join('')}</ol>` : '<p class="sub">아직 기록이 없어요.</p>'}
-      ${kind === 'group' ? '<p class="sub">소그룹 순위는 인원이 아니라 이번 주 평균 말씀 포인트로 매겨요.</p>' : ''}
+      ${rows.length ? `<ol class="rank">${rows.map(r => `<li class="${r.me ? 'me' : ''}"><span>${r.rank}. ${esc(r.name)}</span><span>${r.points}</span></li>`).join('')}</ol>` : '<p class="sub">아직 기록이 없어요.</p>'}
+      <p class="sub">${{ daily: '오늘 얻은 말씀 포인트 순위예요.', weekly: '이번 주 월–토 말씀 포인트 순위예요. 월요일마다 새로 시작해요.', all: '지금까지 모은 말씀 포인트 전체 순위예요.' }[kind]}</p>
     </div>`);
 }
 
